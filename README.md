@@ -53,6 +53,8 @@ OR serve it: python -m http.server 5500
 - Idempotency-Key header prevents duplicate payouts
 - Celery processes payouts: 70% success, 20% fail, 10% stuck
 - Exponential backoff retry: 30s, 60s, 120s, max 3 attempts
+## Workflow Diagram
+  <img width="1049" height="670" alt="image" src="https://github.com/user-attachments/assets/5c9a07d8-69ac-4f9e-9ac5-986a85c5a3af" />
 
 ## Website View
 <img width="1899" height="1026" alt="Screenshot 2026-05-12 121416" src="https://github.com/user-attachments/assets/75483dbe-460d-4588-90ec-08178576d6e8" />
