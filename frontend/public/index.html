@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PayEngine — Merchant Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:'IBM Plex Sans',sans-serif;background:#0a0f1e;color:#e2e8f0}
+    .glass{background:rgba(15,23,42,0.8);border:1px solid rgba(255,255,255,0.07);backdrop-filter:blur(12px)}
+    .mono{font-family:'IBM Plex Mono',monospace}
+    input,select{background:#1e293b;border:1px solid rgba(255,255,255,0.1);color:#e2e8f0;border-radius:8px;padding:10px 14px;width:100%;font-family:'IBM Plex Mono',monospace;font-size:13px;outline:none;transition:border .2s}
+    input:focus,select:focus{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,0.1)}
+    input::placeholder{color:#475569}
+    select option{background:#1e293b}
+    button{cursor:pointer;border:none;font-family:'IBM Plex Mono',monospace;font-weight:600;border-radius:8px;transition:all .2s}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .spin{animation:spin .7s linear infinite}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+    .blink{animation:blink 1.4s infinite}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+    .fade-up{animation:fadeUp .3s ease-out}
+    ::-webkit-scrollbar{width:4px}
+    ::-webkit-scrollbar-thumb{background:#334155;border-radius:4px}
+    .grid-bg{background-image:linear-gradient(rgba(56,189,248,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.03) 1px,transparent 1px);background-size:48px 48px}
+  </style>
+</head>
+<body class="grid-bg min-h-screen">
+
+<!-- ═══════════════════════════ HEADER ═══════════════════════════ -->
+<header class="glass sticky top-0 z-50 border-b border-slate-800">
+  <div class="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:linear-gradient(135deg,#0ea5e9,#6366f1)">
+        <span class="mono font-bold text-sm text-white">PE</span>
+      </div>
+      <div>
+        <div class="font-semibold text-sm text-slate-100">PayEngine</div>
+        <div class="mono text-xs text-slate-500">Merchant Settlement Dashboard</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <div id="status-dot" class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-slate-600"></span>
+        <span class="mono text-xs text-slate-500">Connecting…</span>
+      </div>
+      <button onclick="refresh()" class="mono text-xs text-slate-400 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-sky-400 hover:text-sky-400" style="background:#1e293b">↺ Refresh</button>
+      <div class="mono text-xs text-slate-600 px-3 py-1.5 rounded-lg border border-slate-800">MID #1</div>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-6 py-8 space-y-6">
+
+  <!-- ═══════════════════════ BALANCE CARDS ═══════════════════════ -->
+  <div>
+    <div class="flex items-center gap-3 mb-4">
+      <span class="mono text-xs text-slate-500 uppercase tracking-widest">Ledger Balance</span>
+      <div class="flex-1 h-px bg-slate-800"></div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- Available -->
+      <div class="glass rounded-xl p-6 border-l-2 border-emerald-400" style="box-shadow:0 0 30px rgba(52,211,153,.08)">
+        <div class="flex justify-between items-start mb-4">
+          <div>
+            <p class="mono text-xs text-slate-400 uppercase tracking-widest">Available</p>
+            <p class="text-xs text-slate-600 mt-0.5">Ready to disburse</p>
+          </div>
+          <span class="text-emerald-400 text-xl opacity-50">◈</span>
+        </div>
+        <p id="bal-available" class="mono text-3xl font-semibold text-emerald-400">—</p>
+        <p id="bal-available-p" class="mono text-xs text-slate-600 mt-1"></p>
+      </div>
+      <!-- On Hold -->
+      <div class="glass rounded-xl p-6 border-l-2 border-sky-400" style="box-shadow:0 0 30px rgba(56,189,248,.08)">
+        <div class="flex justify-between items-start mb-4">
+          <div>
+            <p class="mono text-xs text-slate-400 uppercase tracking-widest">On Hold</p>
+            <p class="text-xs text-slate-600 mt-0.5">Pending / processing</p>
+          </div>
+          <span class="text-sky-400 text-xl opacity-50">◎</span>
+        </div>
+        <p id="bal-held" class="mono text-3xl font-semibold text-sky-400">—</p>
+        <p id="bal-held-p" class="mono text-xs text-slate-600 mt-1"></p>
+      </div>
+      <!-- Total -->
+      <div class="glass rounded-xl p-6 border-l-2 border-violet-400" style="box-shadow:0 0 30px rgba(167,139,250,.08)">
+        <div class="flex justify-between items-start mb-4">
+          <div>
+            <p class="mono text-xs text-slate-400 uppercase tracking-widest">Total Ledger</p>
+            <p class="text-xs text-slate-600 mt-0.5">Credits − Debits</p>
+          </div>
+          <span class="text-violet-400 text-xl opacity-50">◇</span>
+        </div>
+        <p id="bal-total" class="mono text-3xl font-semibold text-violet-400">—</p>
+        <p id="bal-total-p" class="mono text-xs text-slate-600 mt-1"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════ STATS STRIP ═══════════════════════ -->
+  <div class="grid grid-cols-4 gap-3">
+    <div class="glass rounded-xl p-4 text-center">
+      <p id="cnt-pending" class="mono text-2xl font-bold text-amber-400">0</p>
+      <p class="mono text-xs text-slate-500 mt-1 uppercase tracking-wider">Pending</p>
+    </div>
+    <div class="glass rounded-xl p-4 text-center">
+      <p id="cnt-processing" class="mono text-2xl font-bold text-sky-400">0</p>
+      <p class="mono text-xs text-slate-500 mt-1 uppercase tracking-wider">Processing</p>
+    </div>
+    <div class="glass rounded-xl p-4 text-center">
+      <p id="cnt-completed" class="mono text-2xl font-bold text-emerald-400">0</p>
+      <p class="mono text-xs text-slate-500 mt-1 uppercase tracking-wider">Completed</p>
+    </div>
+    <div class="glass rounded-xl p-4 text-center">
+      <p id="cnt-failed" class="mono text-2xl font-bold text-rose-400">0</p>
+      <p class="mono text-xs text-slate-500 mt-1 uppercase tracking-wider">Failed</p>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════ MAIN GRID ═══════════════════════ -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    <!-- LEFT: ACTION FORM -->
+    <div class="space-y-4">
+      <div class="glass rounded-xl p-6">
+        <div class="flex items-center gap-2 mb-5">
+          <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background:rgba(56,189,248,.15);border:1px solid rgba(56,189,248,.2)">
+            <span class="text-sky-400 text-xs">⚡</span>
+          </div>
+          <h2 class="font-semibold text-sm text-slate-200 uppercase tracking-wide">Actions</h2>
+        </div>
+
+        <!-- Tab Toggle -->
+        <div class="flex gap-1 p-1 rounded-lg mb-5" style="background:#0f172a">
+          <button id="tab-payout" onclick="switchTab('payout')"
+            class="flex-1 py-2 px-3 rounded-md mono text-xs font-semibold transition-all"
+            style="background:rgba(56,189,248,.15);color:#38bdf8;border:1px solid rgba(56,189,248,.25)">
+            ↑ Send Payout
+          </button>
+          <button id="tab-credit" onclick="switchTab('credit')"
+            class="flex-1 py-2 px-3 rounded-md mono text-xs font-semibold transition-all text-slate-500">
+            ↓ Add Funds
+          </button>
+        </div>
+
+        <!-- PAYOUT FORM -->
+        <div id="form-payout">
+          <div class="space-y-4">
+            <div>
+              <label class="mono text-xs text-slate-400 uppercase tracking-wider block mb-1.5">Amount (INR)</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 mono text-slate-400 text-sm">₹</span>
+                <input type="number" id="payout-amount" min="0.01" step="0.01" placeholder="0.00" style="padding-left:28px"/>
+              </div>
+              <p id="payout-amount-paise" class="mono text-xs text-slate-600 mt-1 h-4"></p>
+            </div>
+
+            <div>
+              <label class="mono text-xs text-slate-400 uppercase tracking-wider block mb-1.5">Bank Account</label>
+              <select id="payout-bank">
+                <option value="">Select account…</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="mono text-xs text-slate-400 uppercase tracking-wider block mb-1.5">Idempotency Key</label>
+              <div class="flex gap-2">
+                <input type="text" id="payout-ikey" style="font-size:11px"/>
+                <button onclick="newKey()" title="Generate new key"
+                  class="px-3 py-2 rounded-lg mono text-slate-400 hover:text-sky-400 text-sm flex-shrink-0"
+                  style="background:#1e293b;border:1px solid rgba(255,255,255,0.08)">↺</button>
+              </div>
+              <p class="mono text-xs text-slate-600 mt-1">Keep same key to test idempotency</p>
+            </div>
+
+            <button id="btn-payout" onclick="submitPayout()"
+              class="w-full py-3 rounded-lg text-sm font-semibold text-slate-950 flex items-center justify-center gap-2"
+              style="background:#0ea5e9">
+              ⚡ Initiate Payout
+            </button>
+          </div>
+        </div>
+
+        <!-- CREDIT FORM -->
+        <div id="form-credit" style="display:none">
+          <div class="space-y-4">
+            <div>
+              <label class="mono text-xs text-slate-400 uppercase tracking-wider block mb-1.5">Credit Amount (INR)</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 mono text-slate-400 text-sm">₹</span>
+                <input type="number" id="credit-amount" min="0.01" step="0.01" placeholder="0.00" style="padding-left:28px"/>
+              </div>
+            </div>
+            <button id="btn-credit" onclick="submitCredit()"
+              class="w-full py-3 rounded-lg text-sm font-semibold text-slate-950"
+              style="background:#10b981">
+              ↓ Add Funds to Ledger
+            </button>
+            <p class="mono text-xs text-slate-600 text-center">Credits funds to merchant ledger for testing</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ledger Formula -->
+      <div class="glass rounded-xl p-4" style="border:1px solid rgba(52,211,153,.1)">
+        <p class="mono text-xs text-slate-500 uppercase tracking-widest mb-3">Ledger Formula</p>
+        <div class="space-y-2 mono text-xs">
+          <div class="flex justify-between"><span class="text-slate-500">Σ Credits</span><span id="f-credits" class="text-emerald-400">—</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Σ Debits</span><span id="f-debits" class="text-rose-400">—</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Net Hold</span><span id="f-hold" class="text-sky-400">—</span></div>
+          <div class="border-t border-slate-700 pt-2 flex justify-between">
+            <span class="text-slate-200 font-semibold">Available</span>
+            <span id="f-available" class="text-emerald-400 font-semibold">—</span>
+          </div>
+        </div>
+        <p class="mono text-xs text-slate-700 text-center mt-3 pt-2 border-t border-slate-800">Computed via DB SUM() — no Python math</p>
+      </div>
+    </div>
+
+    <!-- RIGHT: PAYOUTS TABLE -->
+    <div class="lg:col-span-2 space-y-4">
+      <div class="glass rounded-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-sm text-slate-200">Recent Payouts</span>
+            <span id="payout-count" class="mono text-xs text-slate-500 px-2 py-0.5 rounded-full" style="background:#1e293b">0</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 blink"></span>
+            <span class="mono text-xs text-slate-600">auto-refreshes every 5s</span>
+          </div>
+        </div>
+
+        <div id="table-body">
+          <div class="p-14 text-center">
+            <p class="mono text-5xl text-slate-700 mb-3">◌</p>
+            <p class="mono text-sm text-slate-500">No payouts yet</p>
+            <p class="mono text-xs text-slate-700 mt-1">Add funds → Send your first payout</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Guarantees -->
+      <div class="glass rounded-xl p-4">
+        <p class="mono text-xs text-slate-600 uppercase tracking-widest mb-3">System Guarantees</p>
+        <div class="grid grid-cols-3 gap-3">
+          <div class="rounded-lg p-3" style="background:#0f172a">
+            <p class="mono text-xs font-semibold text-sky-400 mb-1">SELECT FOR UPDATE</p>
+            <p class="mono text-xs text-slate-600">Row-level locking prevents double-spend</p>
+          </div>
+          <div class="rounded-lg p-3" style="background:#0f172a">
+            <p class="mono text-xs font-semibold text-emerald-400 mb-1">Immutable Ledger</p>
+            <p class="mono text-xs text-slate-600">Append-only entries, balance via SUM()</p>
+          </div>
+          <div class="rounded-lg p-3" style="background:#0f172a">
+            <p class="mono text-xs font-semibold text-violet-400 mb-1">Idempotency</p>
+            <p class="mono text-xs text-slate-600">Same key → same response, always</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="border-t border-slate-800 pt-5 pb-2 flex items-center justify-between">
+    <p class="mono text-xs text-slate-700">PayEngine v1.0 · Django + DRF + Celery + PostgreSQL</p>
+    <p class="mono text-xs text-slate-700">Amounts in paise · No floats · No Python balance math</p>
+  </footer>
+</main>
+
+<!-- ═══════════════════════ TOAST ═══════════════════════ -->
+<div id="toast" style="display:none;position:fixed;bottom:24px;right:24px;z-index:9999;max-width:360px"
+  class="glass rounded-xl px-5 py-3.5 fade-up">
+  <div class="flex items-center gap-2 mono text-sm">
+    <span id="toast-icon"></span>
+    <span id="toast-msg" class="flex-1"></span>
+    <button onclick="hideToast()" class="text-slate-500 hover:text-slate-300 pl-2">×</button>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════
+   CONFIG
+════════════════════════════════════════════════════ */
+const API = 'http://127.0.0.1:8000/api/v1';
+const MID = 1;
+
+/* ════════════════════════════════════════════════════
+   UTILITIES
+════════════════════════════════════════════════════ */
+const inr = p => '₹' + (p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const paise = p => p.toLocaleString() + ' p';
+const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{
+  const r=Math.random()*16|0; return(c==='x'?r:(r&3|8)).toString(16);
+});
+const ago = iso => {
+  const s=(Date.now()-new Date(iso))/1000;
+  if(s<60) return Math.floor(s)+'s ago';
+  if(s<3600) return Math.floor(s/60)+'m ago';
+  return Math.floor(s/3600)+'h ago';
+};
+
+/* ════════════════════════════════════════════════════
+   TOAST
+════════════════════════════════════════════════════ */
+let toastTimer;
+function showToast(msg, type='success'){
+  const el = document.getElementById('toast');
+  const icon = document.getElementById('toast-icon');
+  const msgEl = document.getElementById('toast-msg');
+  icon.textContent = type==='error' ? '✕' : '✓';
+  msgEl.textContent = msg;
+  el.style.display = 'block';
+  el.style.border = type==='error'
+    ? '1px solid rgba(251,113,133,.3)' : '1px solid rgba(52,211,153,.3)';
+  el.style.color = type==='error' ? '#fda4af' : '#6ee7b7';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 4500);
+}
+function hideToast(){ document.getElementById('toast').style.display='none'; }
+
+/* ════════════════════════════════════════════════════
+   STATUS BADGE
+════════════════════════════════════════════════════ */
+const BADGE = {
+  pending:    ['text-amber-400','bg-amber-400/10','border-amber-400/25','bg-amber-400 blink'],
+  processing: ['text-sky-400',  'bg-sky-400/10',  'border-sky-400/25',  'bg-sky-400 blink'],
+  completed:  ['text-emerald-400','bg-emerald-400/10','border-emerald-400/25','bg-emerald-400'],
+  failed:     ['text-rose-400', 'bg-rose-400/10', 'border-rose-400/25', 'bg-rose-400'],
+};
+function badge(status){
+  const [tc,bc,brc,dc] = BADGE[status]||BADGE.pending;
+  return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full mono text-xs font-semibold border ${tc} ${bc} ${brc}">
+    <span class="w-1.5 h-1.5 rounded-full ${dc}"></span>${status}
+  </span>`;
+}
+
+/* ════════════════════════════════════════════════════
+   TAB SWITCH
+════════════════════════════════════════════════════ */
+function switchTab(tab){
+  const isPayout = tab==='payout';
+  document.getElementById('form-payout').style.display = isPayout?'block':'none';
+  document.getElementById('form-credit').style.display = isPayout?'none':'block';
+
+  const tp = document.getElementById('tab-payout');
+  const tc = document.getElementById('tab-credit');
+
+  if(isPayout){
+    tp.style.cssText='background:rgba(56,189,248,.15);color:#38bdf8;border:1px solid rgba(56,189,248,.25)';
+    tc.style.cssText='background:transparent;color:#64748b;border:none';
+  } else {
+    tc.style.cssText='background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.25)';
+    tp.style.cssText='background:transparent;color:#64748b;border:none';
+  }
+}
+
+/* ════════════════════════════════════════════════════
+   IDEMPOTENCY KEY
+════════════════════════════════════════════════════ */
+function newKey(){
+  document.getElementById('payout-ikey').value = uuid();
+}
+
+/* ════════════════════════════════════════════════════
+   API CALLS
+════════════════════════════════════════════════════ */
+async function apiFetch(path, options={}){
+  const res = await fetch(API+path, {
+    headers:{'Content-Type':'application/json'},
+    ...options
+  });
+  const data = await res.json();
+  if(!res.ok) throw new Error(data.error || data.detail || 'Request failed');
+  return data;
+}
+
+/* ════════════════════════════════════════════════════
+   SUBMIT PAYOUT
+════════════════════════════════════════════════════ */
+async function submitPayout(){
+  const amtINR = parseFloat(document.getElementById('payout-amount').value);
+  const bankId = document.getElementById('payout-bank').value;
+  const ikey   = document.getElementById('payout-ikey').value.trim();
+
+  if(!amtINR || amtINR<=0){ showToast('Enter a valid amount','error'); return; }
+  if(!bankId)              { showToast('Select a bank account','error'); return; }
+  if(!ikey)               { showToast('Idempotency key is required','error'); return; }
+
+  const amtPaise = Math.round(amtINR * 100);
+  const btn = document.getElementById('btn-payout');
+  btn.disabled = true;
+  btn.innerHTML = '<svg class="spin w-4 h-4 inline mr-2" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" stroke-dasharray="30" stroke-dashoffset="10"/></svg>Processing…';
+
+  try {
+    const result = await apiFetch(`/merchants/${MID}/payouts`, {
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'Idempotency-Key': ikey
+      },
+      body: JSON.stringify({
+        amount_paise: amtPaise,
+        bank_account_id: parseInt(bankId)
+      })
+    });
+    showToast(`Payout created · ${result.id.slice(0,8)}… · ${result.status}`);
+    document.getElementById('payout-amount').value = '';
+    newKey();
+    await refresh();
+  } catch(e){
+    showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '⚡ Initiate Payout';
+  }
+}
+
+/* ════════════════════════════════════════════════════
+   SUBMIT CREDIT
+════════════════════════════════════════════════════ */
+async function submitCredit(){
+  const amtINR = parseFloat(document.getElementById('credit-amount').value);
+  if(!amtINR||amtINR<=0){ showToast('Enter a valid amount','error'); return; }
+
+  const amtPaise = Math.round(amtINR*100);
+  const btn = document.getElementById('btn-credit');
+  btn.disabled=true; btn.textContent='Adding…';
+
+  try {
+    await apiFetch(`/merchants/${MID}/credit`,{
+      method:'POST',
+      body: JSON.stringify({amount_paise:amtPaise, description:'Manual credit from dashboard'})
+    });
+    showToast(`Credited ${inr(amtPaise)} to ledger`);
+    document.getElementById('credit-amount').value='';
+    await refresh();
+  } catch(e){
+    showToast(e.message,'error');
+  } finally {
+    btn.disabled=false; btn.textContent='↓ Add Funds to Ledger';
+  }
+}
+
+/* ════════════════════════════════════════════════════
+   RENDER BALANCE
+════════════════════════════════════════════════════ */
+function renderBalance(b){
+  document.getElementById('bal-available').textContent = inr(b.available_paise);
+  document.getElementById('bal-available-p').textContent = paise(b.available_paise);
+  document.getElementById('bal-held').textContent = inr(b.held_paise);
+  document.getElementById('bal-held-p').textContent = paise(b.held_paise);
+  document.getElementById('bal-total').textContent = inr(b.total_paise);
+  document.getElementById('bal-total-p').textContent = paise(b.total_paise);
+
+  // Ledger formula
+  document.getElementById('f-credits').textContent  = '+'+inr(b.total_paise + b.held_paise);
+  document.getElementById('f-debits').textContent   = '−'+inr(0);
+  document.getElementById('f-hold').textContent     = '−'+inr(b.held_paise);
+  document.getElementById('f-available').textContent = inr(b.available_paise);
+}
+
+/* ════════════════════════════════════════════════════
+   RENDER PAYOUTS TABLE
+════════════════════════════════════════════════════ */
+function renderPayouts(payouts){
+  document.getElementById('payout-count').textContent = payouts.length;
+
+  const counts = {pending:0,processing:0,completed:0,failed:0};
+  payouts.forEach(p=>{ if(counts[p.status]!==undefined) counts[p.status]++; });
+  Object.keys(counts).forEach(s=>{
+    document.getElementById('cnt-'+s).textContent = counts[s];
+  });
+
+  if(payouts.length===0){
+    document.getElementById('table-body').innerHTML=`
+      <div class="p-14 text-center">
+        <p class="mono text-5xl text-slate-700 mb-3">◌</p>
+        <p class="mono text-sm text-slate-500">No payouts yet</p>
+        <p class="mono text-xs text-slate-700 mt-1">Add funds → Send your first payout</p>
+      </div>`;
+    return;
+  }
+
+  const rows = payouts.map(p=>`
+    <tr class="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors">
+      <td class="py-3 px-4">
+        <div class="mono text-xs text-slate-300">${p.id.slice(0,8)}…</div>
+        <div class="mono text-xs text-slate-700">${p.id.slice(9,17)}…</div>
+      </td>
+      <td class="py-3 px-4">
+        <div class="mono text-sm font-semibold text-slate-200">${inr(p.amount_paise)}</div>
+        <div class="mono text-xs text-slate-600">${paise(p.amount_paise)}</div>
+      </td>
+      <td class="py-3 px-4">${badge(p.status)}</td>
+      <td class="py-3 px-4 text-center">
+        <span class="mono text-xs text-slate-500 px-2 py-0.5 rounded-full" style="background:#1e293b">${p.attempt_count}</span>
+      </td>
+      <td class="py-3 px-4 mono text-xs text-slate-500">${ago(p.created_at)}</td>
+      <td class="py-3 px-4 mono text-xs" style="max-width:140px">
+        ${p.failure_reason
+          ? `<span class="text-rose-400/70" title="${p.failure_reason}">${p.failure_reason.slice(0,28)}${p.failure_reason.length>28?'…':''}</span>`
+          : '<span class="text-slate-700">—</span>'}
+      </td>
+    </tr>`).join('');
+
+  document.getElementById('table-body').innerHTML=`
+    <div class="overflow-x-auto">
+      <table class="w-full text-left">
+        <thead>
+          <tr class="border-b border-slate-800">
+            ${['Payout ID','Amount','Status','Retries','Created','Reason'].map(h=>
+              `<th class="py-3 px-4 mono text-xs text-slate-600 uppercase tracking-wider">${h}</th>`
+            ).join('')}
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+/* ════════════════════════════════════════════════════
+   RENDER BANK DROPDOWN
+════════════════════════════════════════════════════ */
+function renderBanks(banks){
+  const sel = document.getElementById('payout-bank');
+  const cur = sel.value;
+  sel.innerHTML='<option value="">Select account…</option>';
+  banks.forEach(b=>{
+    const opt=document.createElement('option');
+    opt.value=b.id;
+    opt.textContent=`···${b.account_number.slice(-4)} — ${b.ifsc_code}`;
+    sel.appendChild(opt);
+  });
+  if(cur) sel.value=cur;
+}
+
+/* ════════════════════════════════════════════════════
+   STATUS DOT
+════════════════════════════════════════════════════ */
+function setOnline(online){
+  const el=document.getElementById('status-dot');
+  el.innerHTML=online
+    ? '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span class="mono text-xs text-slate-500">Live · '+new Date().toLocaleTimeString()+'</span>'
+    : '<span class="w-2 h-2 rounded-full bg-rose-400 blink"></span><span class="mono text-xs text-rose-400">Backend offline</span>';
+}
+
+/* ════════════════════════════════════════════════════
+   REFRESH
+════════════════════════════════════════════════════ */
+async function refresh(){
+  try {
+    const [bal, pouts, banks] = await Promise.all([
+      apiFetch(`/merchants/${MID}/balance`),
+      apiFetch(`/merchants/${MID}/payouts/list`),
+      apiFetch(`/merchants/${MID}/bank-accounts`),
+    ]);
+    renderBalance(bal);
+    renderPayouts(pouts.payouts||[]);
+    renderBanks(banks.bank_accounts||[]);
+    setOnline(true);
+  } catch(e){
+    setOnline(false);
+    console.error('Refresh error:',e);
+  }
+}
+
+/* ════════════════════════════════════════════════════
+   LIVE UPDATE — paise display under amount input
+════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', ()=>{
+  // Set initial idempotency key
+  newKey();
+
+  // Live paise display
+  document.getElementById('payout-amount').addEventListener('input', e=>{
+    const v=parseFloat(e.target.value);
+    const el=document.getElementById('payout-amount-paise');
+    el.textContent = (v&&v>0) ? '= '+Math.round(v*100).toLocaleString()+' paise' : '';
+  });
+
+  // Initial load
+  refresh();
+
+  // Auto-refresh every 5 seconds
+  setInterval(refresh, 5000);
+});
+</script>
+</body>
+</html>
